@@ -12,6 +12,7 @@ const settingsRoutes = require("./routes/settings");
 const gsDailyRoutes = require("./routes/gsDaily");
 const userRoutes = require("./routes/users");
 const auditRoutes = require("./routes/audit");
+const shutdownRoutes = require("./routes/shutdown");
 const { ensureAccounts } = require("./accounts");
 const { startCleanupJob } = require("./jobs/cleanup");
 
@@ -52,6 +53,7 @@ app.use("/settings", settingsRoutes);
 app.use("/gs-daily", gsDailyRoutes);
 app.use("/users", userRoutes);
 app.use("/audit", auditRoutes);
+app.use("/shutdown", shutdownRoutes); // 업무시간 외 차단·야간 사용 번호 (보안 센터)
 
 // 공통 에러 핸들러
 app.use((err, req, res, next) => {
@@ -94,6 +96,8 @@ async function bootDb() {
   await db.query("CREATE INDEX IF NOT EXISTS idx_order_lines_order_id ON order_lines(order_id)").catch((e) => console.error("라인 색인 실패:", e.message));
   // 3) 직원 계정·권한·작업 기록 칸/표 (2026-10-17) - 예전 계정은 관리자로
   await ensureAccounts().catch((e) => console.error("계정·작업 기록 준비 실패:", e.message));
+  // 4) 셧다운 번호 표 (2026-12-01)
+  await require("./shutdown").ensureTables().catch((e) => console.error("셧다운 표 준비 실패:", e.message));
 }
 bootDb().catch((e) => console.error("서버 시작 작업 실패:", e.message));
 

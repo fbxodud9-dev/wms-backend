@@ -34,6 +34,18 @@ async function requireAuth(req, res, next) {
     if (!row) return res.status(401).json({ error: "계정을 찾을 수 없어요. 다시 로그인해주세요." });
     if (row.active === false) return res.status(401).json({ error: "사용이 중지된 계정이에요. 관리자에게 문의해주세요." });
     req.user = { id: row.id, username: row.username, name: row.name, role: row.role || "staff", perms: Array.isArray(row.perms) ? row.perms : [], mustChange: !!row.must_change };
+    // 업무시간 외 차단(셧다운): 보안 센터(/shutdown)와 내 정보·비밀번호 변경(/auth)만 열어 둠
+    if (req.baseUrl !== "/shutdown" && req.baseUrl !== "/auth") {
+      let st = null;
+      try {
+        st = await require("../shutdown").lockStateOf(req.user);
+      } catch (e) {
+        console.error("셧다운 확인 실패:", e.message);
+      }
+      if (st && st.locked) {
+        return res.status(403).json({ error: `업무시간(${st.cfg.open}~${st.cfg.close})이 아니라서 사용할 수 없어요. 관리자에게 야간 사용 번호를 받아 주세요.`, code: "SHUTDOWN" });
+      }
+    }
     next();
   } catch (e) {
     console.error(e);
