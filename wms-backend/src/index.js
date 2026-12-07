@@ -13,6 +13,7 @@ const gsDailyRoutes = require("./routes/gsDaily");
 const userRoutes = require("./routes/users");
 const auditRoutes = require("./routes/audit");
 const shutdownRoutes = require("./routes/shutdown");
+const orderSupplierRoutes = require("./routes/orderSupplier");
 const { ensureAccounts } = require("./accounts");
 const { startCleanupJob } = require("./jobs/cleanup");
 
@@ -54,6 +55,7 @@ app.use("/gs-daily", gsDailyRoutes);
 app.use("/users", userRoutes);
 app.use("/audit", auditRoutes);
 app.use("/shutdown", shutdownRoutes); // 업무시간 외 차단·야간 사용 번호 (보안 센터)
+app.use("/order-supplier", orderSupplierRoutes); // GS 일반: 한 날짜의 한 공급사 발주만 삭제 (2026-12-07)
 
 // 공통 에러 핸들러
 app.use((err, req, res, next) => {
