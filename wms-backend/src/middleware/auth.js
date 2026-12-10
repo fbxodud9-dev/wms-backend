@@ -34,6 +34,11 @@ async function requireAuth(req, res, next) {
     if (!row) return res.status(401).json({ error: "계정을 찾을 수 없어요. 다시 로그인해주세요." });
     if (row.active === false) return res.status(401).json({ error: "사용이 중지된 계정이에요. 관리자에게 문의해주세요." });
     req.user = { id: row.id, username: row.username, name: row.name, role: row.role || "staff", perms: Array.isArray(row.perms) ? row.perms : [], mustChange: !!row.must_change };
+    // 조회 전용(viewer) 계정: 보기(GET)만. 내 비밀번호 변경(/auth)·작업 기록 남기기(/audit)·야간 사용 번호 입력만 예외 (2026-12-11)
+    if (req.user.role === "viewer" && req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS") {
+      const okPath = req.baseUrl === "/auth" || (req.baseUrl === "/audit" && req.method === "POST" && (req.path === "/" || req.path === "")) || (req.baseUrl === "/shutdown" && req.path === "/redeem");
+      if (!okPath) return res.status(403).json({ error: "조회 전용 계정이라 업로드·수정·설정 변경을 할 수 없어요.", code: "VIEWER" });
+    }
     // 업무시간 외 차단(셧다운): 보안 센터(/shutdown)와 내 정보·비밀번호 변경(/auth)만 열어 둠
     if (req.baseUrl !== "/shutdown" && req.baseUrl !== "/auth") {
       let st = null;

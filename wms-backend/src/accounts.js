@@ -41,9 +41,12 @@ function ensureAccounts() {
   return ready;
 }
 
+// 역할: admin(관리자, 전부) / staff(직원, 체크한 권한) / viewer(조회 전용 - 타 부서 공유 아이디. 권한 없음, 서버가 쓰기 요청을 전부 막음) (2026-12-11)
+const ROLES = ["admin", "staff", "viewer"];
 function can(user, perm) {
   if (!user) return false;
   if (user.role === "admin") return true;
+  if (user.role === "viewer") return false;
   return Array.isArray(user.perms) && user.perms.includes(perm);
 }
 
@@ -85,4 +88,4 @@ async function audit(req, action, target, detail, who) {
   }
 }
 
-module.exports = { PERMS, ensureAccounts, can, publicUser, audit };
+module.exports = { PERMS, ROLES, ensureAccounts, can, publicUser, audit };
