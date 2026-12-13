@@ -306,6 +306,7 @@ router.post("/bulk", requirePerm("upload"), async (req, res) => {
       const qty = allLines.reduce((a, l) => a + (Number(l[3]) || 0), 0);
       await audit(req, "upload", (Array.isArray(meta.files) ? meta.files.join(", ") : "") || dates.join(", "), {
         files: Array.isArray(meta.files) ? meta.files.slice(0, 30) : [],
+        fileIds: Array.isArray(meta.fileIds) ? meta.fileIds.filter((f) => f && Number(f.id) > 0).slice(0, 30).map((f) => ({ id: Number(f.id), name: String(f.name || "").slice(0, 255) })) : [], // 보관한 원본 파일 (작업 기록에서 내려받기)
         page: meta.page || null,
         dates,
         channels,

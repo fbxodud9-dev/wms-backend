@@ -54,6 +54,7 @@ app.use("/settings", settingsRoutes);
 app.use("/gs-daily", gsDailyRoutes);
 app.use("/users", userRoutes);
 app.use("/audit", auditRoutes);
+app.use("/upload-files", require("./routes/uploadFiles")); // 업로드한 발주파일 원본 보관 (2026-12-13)
 app.use("/shutdown", shutdownRoutes); // 업무시간 외 차단·야간 사용 번호 (보안 센터)
 app.use("/order-supplier", orderSupplierRoutes); // GS 일반: 한 날짜의 한 공급사 발주만 삭제 (2026-12-07)
 

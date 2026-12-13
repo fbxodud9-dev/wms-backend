@@ -77,6 +77,35 @@ router.get("/:key", async (req, res) => {
   }
 });
 
+// 상품 정보(product_info*) 저장 때 상품마다 무엇이 바뀌었는지 작업 기록에 남김 (2026-12-13: 누가 입수를 바꿨는지 상품 단위로 알 수 있게)
+//  - 기록: [{ p: 상품, f: 항목, from, to }] (최대 300건). 작업 기록 검색에 상품명을 치면 찾아짐
+const DIFF_KEYS = /^product_info/;
+const DIFF_SKIP = new Set(["inactiveRanges", "sku"]);
+function productInfoDiff(oldV, newV) {
+  const out = [];
+  const a = oldV && typeof oldV === "object" ? oldV : {};
+  const b = newV && typeof newV === "object" ? newV : {};
+  const norm = (x) => (x === undefined ? null : x);
+  for (const p of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const ea = a[p], eb = b[p];
+    if (JSON.stringify(ea) === JSON.stringify(eb)) continue;
+    const oa = ea && typeof ea === "object" ? ea : {};
+    const ob = eb && typeof eb === "object" ? eb : {};
+    if (!ea || !eb) {
+      // 상품 자체가 새로 생기거나 없어짐: 바뀐 항목만 적음
+      for (const f of new Set([...Object.keys(oa), ...Object.keys(ob)])) if (!DIFF_SKIP.has(f)) out.push({ p, f, from: norm(oa[f]), to: norm(ob[f]) });
+      if (!Object.keys(oa).length && !Object.keys(ob).length) out.push({ p, f: "(항목)", from: norm(ea), to: norm(eb) });
+    } else {
+      for (const f of new Set([...Object.keys(oa), ...Object.keys(ob)])) {
+        if (DIFF_SKIP.has(f)) continue;
+        if (JSON.stringify(oa[f]) !== JSON.stringify(ob[f])) out.push({ p, f, from: norm(oa[f]), to: norm(ob[f]) });
+      }
+    }
+    if (out.length >= 300) break;
+  }
+  return out.slice(0, 300);
+}
+
 // PUT /settings/:key { value: {...} } - 통째로 교체 저장
 router.put("/:key", async (req, res) => {
   const { key } = req.params;
@@ -89,6 +118,13 @@ router.put("/:key", async (req, res) => {
   if (json.length > 200000) return res.status(400).json({ error: "설정 내용이 너무 큽니다." });
   try {
     await ensureTable();
+    let before = null;
+    if (DIFF_KEYS.test(key)) {
+      try {
+        const o = await pool.query("SELECT value FROM app_settings WHERE setting_key = $1", [key]);
+        before = o.rows.length ? o.rows[0].value : null;
+      } catch (e) {}
+    }
     const { rows } = await pool.query(
       `INSERT INTO app_settings (setting_key, value, updated_by, updated_at)
        VALUES ($1, $2::jsonb, $3, now())
@@ -96,7 +132,15 @@ router.put("/:key", async (req, res) => {
        RETURNING value, updated_at`,
       [key, json, (req.user && (req.user.name || req.user.username)) || null]
     );
-    if (!QUIET_KEYS.test(key)) await audit(req, "settings", key, { size: json.length });
+    if (!QUIET_KEYS.test(key)) {
+      const detail = { size: json.length };
+      if (DIFF_KEYS.test(key)) {
+        try {
+          detail.changes = productInfoDiff(before, value);
+        } catch (e) {}
+      }
+      await audit(req, "settings", key, detail);
+    }
     res.json({ value: rows[0].value, updatedAt: rows[0].updated_at });
   } catch (e) {
     console.error(e);
