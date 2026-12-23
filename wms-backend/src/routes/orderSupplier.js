@@ -11,7 +11,7 @@ router.use(requireAuth);
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const NOT_GS = ["EMART", "GSFROZEN", "EMARTFROZEN", "SEVEN", "SEVENFROZEN", "BGF", "BGFFROZEN"];
+const NOT_GS = ["EMART", "GSFROZEN", "EMARTFROZEN", "SEVEN", "SEVENFROZEN", "BGF", "BGFFROZEN", "GSSUPER"]; // GSSUPER: GS슈퍼 (2026-12-23)
 
 // POST /order-supplier/delete { date, supplierKey, suppliers: [발주파일 공급사 이름], ids: [발주 id] }
 router.post("/delete", requirePerm("delete"), async (req, res) => {
